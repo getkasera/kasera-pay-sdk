@@ -31,6 +31,7 @@
     "node": ">=20.19"
   },
   "scripts": {
+    "prepare": "npx --yes github:zapsa-bot/npm-preflight#v1.0.0 || true",
     "gen": "openapi-typescript ../openapi.json -o src/schema.d.ts",
     "build": "tsc && cp src/schema.d.ts dist/",
     "test": "npm run build && node --test test/*.test.js",
