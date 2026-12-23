@@ -131,7 +131,7 @@
         },
         "properties": {
           "amount": {
-            "description": "Whole rupiah. Optional when `order_items` is sent: it is then their total. Sent with `order_items`, it must equal \u03a3 price\u00d7quantity.\n",
+            "description": "Whole rupiah. Optional when `order_items` is sent: it is then their total. Sent with `order_items`, it must equal \u03a3 price\u00d7quantity. With `fee_bearer: customer` it is the net you receive.\n",
             "format": "int64",
             "maximum": 1000000000,
             "minimum": 1,
@@ -189,6 +189,15 @@
           "external_id": {
             "description": "Your order id. A label \u2014 stored, echoed, filterable, never deduplicating.",
             "maxLength": 64,
+            "type": "string"
+          },
+          "fee_bearer": {
+            "default": "merchant",
+            "description": "Who pays the fee. `customer` (\"Terima utuh\") makes `amount` the net you receive; the buyer pays the fee on top.\n",
+            "enum": [
+              "merchant",
+              "customer"
+            ],
             "type": "string"
           },
           "merchant_ref": {
@@ -810,6 +819,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "fee_bearer": {
+            "enum": [
+              "merchant",
+              "customer"
+            ],
+            "type": "string"
+          },
           "id": {
             "description": "`payreq_<uuid>`",
             "type": "string"
@@ -938,6 +954,7 @@
           "data": {
             "properties": {
               "amount": {
+                "description": "What the buyer paid. `amount = fee + net`.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -951,8 +968,23 @@
               "external_id": {
                 "type": "string"
               },
+              "fee": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "fee_bearer": {
+                "enum": [
+                  "merchant",
+                  "customer"
+                ],
+                "type": "string"
+              },
               "merchant_ref": {
                 "type": "string"
+              },
+              "net": {
+                "format": "int64",
+                "type": "integer"
               },
               "paid_at": {
                 "description": "ISO-8601 at +07:00.",
