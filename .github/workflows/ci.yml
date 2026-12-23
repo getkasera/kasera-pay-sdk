@@ -1,7 +1,7 @@
 name: ci
 
 # Three triggers, three sizes (PAY-975):
-#   schedule     → the spec-drift check only (that is all the cron is for)
+#   schedule     → (also workflow_dispatch) spec drift opens/updates a spec-sync PR instead of failing (PAY-1415)
 #   pull_request → spec + one PHP + one Node
 #   push to main → spec + the full PHP and Node matrices, once, never cancelled
 # Before this every trigger ran all seven jobs — six matrix jobs a day for a
@@ -23,12 +23,42 @@ concurrency:
 jobs:
   spec:
     runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - name: openapi.json matches the live spec
         run: |
           curl -sf https://pay.kasera.id/v1/openapi.json | python3 -m json.tool --indent 2 > /tmp/live.json
           diff -u openapi.json /tmp/live.json || { echo "::error::openapi.json drifted from the live /v1 spec: refresh it and check every SDK"; exit 1; }
+
+  # The cron used to fail on drift, which meant a red email every day until
+  # someone synced by hand (2 weeks unnoticed, PAY-1414). Now it does the sync
+  # itself and leaves a PR. A PR opened with GITHUB_TOKEN gets no CI run, so
+  # the php/js matrices run when it is merged to main.
+  spec-sync:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: refresh openapi.json and JS types
+        run: |
+          curl -sf https://pay.kasera.id/v1/openapi.json | python3 -m json.tool --indent 2 > openapi.json
+          git diff --quiet openapi.json && { echo "no drift"; exit 0; }
+          (cd js && npm ci && npm run gen)
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git checkout -B spec-sync
+          git commit -am "Spec sync: openapi.json + JS types from the live /v1 spec"
+          git push -f origin spec-sync
+          gh pr view spec-sync --json state -q .state | grep -q OPEN || gh pr create --head spec-sync --title "Spec sync from the live /v1 spec" --body "The daily check found openapi.json behind https://pay.kasera.id/v1/openapi.json. Review the diff, add any SDK changes the new fields need, bump the JS version, then merge."
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   php:
     runs-on: ubuntu-latest
