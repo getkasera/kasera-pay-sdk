@@ -421,7 +421,7 @@ export interface components {
         CreateTransactionRequest: {
             /**
              * Format: int64
-             * @description Whole rupiah. Optional when `order_items` is sent: it is then their total. Sent with `order_items`, it must equal Σ price×quantity.
+             * @description Whole rupiah. Optional when `order_items` is sent: it is then their total. Sent with `order_items`, it must equal Σ price×quantity. With `fee_bearer: customer` it is the net you receive.
              */
             amount?: number;
             /** @description Everything that shapes the Kasera Pay Checkout page. Sending it, even as `{}`, is what makes this a Checkout create: the buyer walks `checkout_url` and the page collects whatever a chosen method still needs. Omitting it makes the create Direct API: `checkout_url` is still returned, but no page is assumed, so a method that needs a buyer field you did not send is refused 422 `customer_required`, and the three `is_*_required` asks are inherited from the account's payment-method settings. Sending the object replaces all three at once, so an object carrying only `steps` turns those account defaults off for this payment. */
@@ -444,6 +444,12 @@ export interface components {
             expires_in_minutes?: number;
             /** @description Your order id. A label — stored, echoed, filterable, never deduplicating. */
             external_id?: string;
+            /**
+             * @description Who pays the fee. `customer` ("Terima utuh") makes `amount` the net you receive; the buyer pays the fee on top.
+             * @default merchant
+             * @enum {string}
+             */
+            fee_bearer: "merchant" | "customer";
             /** @description Your own reference. A label, like external_id. */
             merchant_ref?: string;
             /** @description What was sold. Σ price×quantity is the amount when `amount` is left out; when both are sent they must match, or the create is refused 422 `order_items_mismatch`. */
@@ -714,6 +720,8 @@ export interface components {
             external_id?: string;
             /** Format: int64 */
             fee: number;
+            /** @enum {string} */
+            fee_bearer?: "merchant" | "customer";
             /** @description `payreq_<uuid>` */
             id: string;
             instructions: components["schemas"]["Instructions"];
@@ -752,13 +760,22 @@ export interface components {
             /** @description ISO-8601 at +07:00. */
             created_at: string;
             data: {
-                /** Format: int64 */
+                /**
+                 * Format: int64
+                 * @description What the buyer paid. `amount = fee + net`.
+                 */
                 amount: number;
                 /** @example IDR */
                 currency: string;
                 customer?: components["schemas"]["Person"];
                 external_id?: string;
+                /** Format: int64 */
+                fee?: number;
+                /** @enum {string} */
+                fee_bearer?: "merchant" | "customer";
                 merchant_ref?: string;
+                /** Format: int64 */
+                net?: number;
                 /** @description ISO-8601 at +07:00. */
                 paid_at: string | null;
                 /** @description `payreq_<uuid>` */
